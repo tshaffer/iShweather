@@ -28,20 +28,34 @@ final class PlacesService {
 
     private init() {}
 
-    // Call once at startup — fetches the key from our backend proxy
-    func loadAPIKey() async {
-        guard let url = URL(string: "\(backendURL)/env-config.json") else { return }
+    // Called at startup, and again by a search if the startup fetch failed
+    // (e.g. the app opened offline).
+    func loadAPIKey() async throws {
+        guard let url = URL(string: "\(backendURL)/env-config.json") else { throw PlacesServiceError.invalidURL }
         do {
             let (data, _) = try await URLSession.shared.data(from: url)
-            if let json = try? JSONSerialization.jsonObject(with: data) as? [String: String] {
-                apiKey = json["GOOGLE_MAPS_API_KEY"]
+            guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: String],
+                  let key = json["GOOGLE_MAPS_API_KEY"], !key.isEmpty else {
+                throw PlacesServiceError.notConfigured
             }
-        } catch {}
+            apiKey = key
+        } catch let error as PlacesServiceError {
+            throw error
+        } catch {
+            throw PlacesServiceError.networkError(error)
+        }
+    }
+
+    private func key() async throws -> String {
+        if let apiKey { return apiKey }
+        try await loadAPIKey()
+        guard let apiKey else { throw PlacesServiceError.notConfigured }
+        return apiKey
     }
 
     func autocomplete(query: String) async throws -> [PlacePrediction] {
-        guard let key = apiKey else { throw PlacesServiceError.notConfigured }
         guard !query.trimmingCharacters(in: .whitespaces).isEmpty else { return [] }
+        let key = try await key()
 
         var components = URLComponents(string: "https://maps.googleapis.com/maps/api/place/autocomplete/json")!
         components.queryItems = [
@@ -52,11 +66,15 @@ final class PlacesService {
 
         let (data, _) = try await URLSession.shared.data(from: url)
         let response = try JSONDecoder().decode(PlaceAutocompleteResponse.self, from: data)
+        // Google reports a rejected key as status REQUEST_DENIED with no predictions.
+        if let status = response.status, status != "OK", status != "ZERO_RESULTS" {
+            throw PlacesServiceError.apiError(response.error_message ?? "Places API status: \(status)")
+        }
         return response.predictions
     }
 
     func fetchDetails(placeId: String) async throws -> ShweatherLocation {
-        guard let key = apiKey else { throw PlacesServiceError.notConfigured }
+        let key = try await key()
 
         var components = URLComponents(string: "https://maps.googleapis.com/maps/api/place/details/json")!
         components.queryItems = [
@@ -69,12 +87,12 @@ final class PlacesService {
         let (data, _) = try await URLSession.shared.data(from: url)
         let response = try JSONDecoder().decode(PlaceDetailsResponse.self, from: data)
 
-        guard response.status == "OK" else {
-            throw PlacesServiceError.apiError("Places API status: \(response.status)")
+        guard response.status == "OK", let result = response.result else {
+            throw PlacesServiceError.apiError(response.error_message ?? "Places API status: \(response.status)")
         }
 
-        let geo = response.result.geometry.location
-        let name = response.result.formatted_address ?? response.result.name
+        let geo = result.geometry.location
+        let name = result.formatted_address ?? result.name
         return ShweatherLocation(id: placeId, friendlyName: name, latitude: geo.lat, longitude: geo.lng)
     }
 }

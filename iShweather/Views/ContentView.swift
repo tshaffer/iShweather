@@ -23,8 +23,9 @@ struct ContentView: View {
             .navigationBarTitleDisplayMode(.inline)
         }
         .task {
-            await PlacesService.shared.loadAPIKey()
-            vm.loadForecast()
+            // Only search needs the key. The forecast view starts its own first
+            // load when it appears, so don't start a second one here.
+            try? await PlacesService.shared.loadAPIKey()
         }
     }
 }

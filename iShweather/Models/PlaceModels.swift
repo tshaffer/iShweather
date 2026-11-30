@@ -2,6 +2,8 @@ import Foundation
 
 struct PlaceAutocompleteResponse: Codable {
     let predictions: [PlacePrediction]
+    let status: String?
+    let error_message: String?
 }
 
 struct PlacePrediction: Codable, Identifiable {
@@ -12,8 +14,9 @@ struct PlacePrediction: Codable, Identifiable {
 }
 
 struct PlaceDetailsResponse: Codable {
-    let result: PlaceDetailsResult
+    let result: PlaceDetailsResult?   // missing when status isn't OK
     let status: String
+    let error_message: String?
 }
 
 struct PlaceDetailsResult: Codable {

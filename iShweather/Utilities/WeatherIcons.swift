@@ -73,7 +73,7 @@ func iconColor(for conditionType: String) -> Color {
          "HEAVY_SNOW", "SNOWSTORM",
          "SNOW_PERIODICALLY_HEAVY",
          "HEAVY_SNOW_STORM",
-         "BLOWING_SNOW", "RAIN_AND_SNOW": return .cyan
+         "RAIN_AND_SNOW":              return .cyan
     case "HAIL", "HAIL_SHOWERS":       return .teal
     case "THUNDERSTORM",
          "THUNDERSHOWER",

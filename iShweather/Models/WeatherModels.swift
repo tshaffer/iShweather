@@ -42,11 +42,6 @@ struct WindInfo: Codable {
     let direction: Direction?
 }
 
-struct PrecipProbability: Codable {
-    let type: String
-    let percent: Double
-}
-
 struct Precipitation: Codable {
     struct Probability: Codable {
         let type: String

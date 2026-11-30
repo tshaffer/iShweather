@@ -26,6 +26,8 @@ final class AppViewModel {
     var searchText: String = ""
     var searchResults: [PlacePrediction] = []
     var isSearching: Bool = false
+    /// Shown under the search bar when a place search or lookup fails.
+    var searchError: String?
 
     // Forecast
     var forecastViewType: ForecastView = .daily {
@@ -49,6 +51,7 @@ final class AppViewModel {
 
     func updateSearch(_ text: String) {
         searchText = text
+        searchError = nil
         searchTask?.cancel()
         guard !text.isEmpty else { searchResults = []; return }
         searchTask = Task {
@@ -56,14 +59,24 @@ final class AppViewModel {
             guard !Task.isCancelled else { return }
             do {
                 let results = try await PlacesService.shared.autocomplete(query: text)
-                await MainActor.run { self.searchResults = results }
-            } catch {}
+                await MainActor.run {
+                    guard !Task.isCancelled else { return }
+                    self.searchResults = results
+                }
+            } catch {
+                await MainActor.run {
+                    guard !Task.isCancelled else { return }
+                    self.searchError = "Search failed: \(error.localizedDescription)"
+                }
+            }
         }
     }
 
     func selectPlace(_ prediction: PlacePrediction) {
+        searchTask?.cancel()
         searchText = ""
         searchResults = []
+        searchError = nil
         Task {
             do {
                 let location = try await PlacesService.shared.fetchDetails(placeId: prediction.place_id)
@@ -71,7 +84,11 @@ final class AppViewModel {
                     self.selectedLocation = location
                     self.addToRecents(location)
                 }
-            } catch {}
+            } catch {
+                await MainActor.run {
+                    self.searchError = "Couldn't look up \(prediction.description): \(error.localizedDescription)"
+                }
+            }
         }
     }
 
@@ -101,30 +118,47 @@ final class AppViewModel {
         }
     }
 
+    // One in-flight request per view. Starting a new load cancels the old one, so a
+    // slow response for a previous location can't overwrite the current forecast.
+    private var dailyTask: Task<Void, Never>?
+    private var hourlyTask: Task<Void, Never>?
+
     private func loadDaily(lat: Double, lng: Double) {
+        dailyTask?.cancel()
         dailyState = .loading
-        Task {
+        dailyTask = Task {
             do {
                 let response = try await WeatherService.shared.fetchDailyForecast(lat: lat, lng: lng)
                 let timeZone = response.timeZone.flatMap(TimeZone.init(identifier:))
                 await MainActor.run {
+                    guard !Task.isCancelled else { return }
                     self.dailyTimeZone = timeZone
                     self.dailyState = .loaded(response.days)
                 }
             } catch {
-                await MainActor.run { self.dailyState = .error(error.localizedDescription) }
+                await MainActor.run {
+                    guard !Task.isCancelled else { return }
+                    self.dailyState = .error(error.localizedDescription)
+                }
             }
         }
     }
 
     private func loadHourly(lat: Double, lng: Double) {
+        hourlyTask?.cancel()
         hourlyState = .loading
-        Task {
+        hourlyTask = Task {
             do {
                 let response = try await WeatherService.shared.fetchHourlyForecast(lat: lat, lng: lng)
-                await MainActor.run { self.hourlyState = .loaded(response.hours) }
+                await MainActor.run {
+                    guard !Task.isCancelled else { return }
+                    self.hourlyState = .loaded(response.hours)
+                }
             } catch {
-                await MainActor.run { self.hourlyState = .error(error.localizedDescription) }
+                await MainActor.run {
+                    guard !Task.isCancelled else { return }
+                    self.hourlyState = .error(error.localizedDescription)
+                }
             }
         }
     }

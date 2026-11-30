@@ -16,7 +16,7 @@ struct LocationSearchBar: View {
                     .onChange(of: vm.searchText) { _, new in vm.updateSearch(new) }
                     .onSubmit { focused = false }
                 if !vm.searchText.isEmpty {
-                    Button { vm.searchText = ""; vm.searchResults = [] } label: {
+                    Button { vm.searchText = ""; vm.searchResults = []; vm.searchError = nil } label: {
                         Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
                     }
                 }
@@ -35,6 +35,15 @@ struct LocationSearchBar: View {
             .clipShape(RoundedRectangle(cornerRadius: 10))
             .padding(.horizontal)
             .padding(.vertical, 8)
+
+            if let message = vm.searchError {
+                Label(message, systemImage: "exclamationmark.triangle")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal)
+                    .padding(.bottom, 4)
+            }
 
             if !vm.searchResults.isEmpty {
                 searchResultsList

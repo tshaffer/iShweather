@@ -82,16 +82,21 @@ struct DailyForecastDetailView: View {
         return formatTime(iso)
     }
 
+    // Formatters are costly to create, so build them once and share them.
+    private static let isoFractional: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return f
+    }()
+    private static let isoPlain = ISO8601DateFormatter()
+
     private func formatTime(_ iso: String) -> String {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let date = formatter.date(from: iso) ?? ISO8601DateFormatter().date(from: iso) {
-            let tf = DateFormatter()
-            tf.dateFormat = "h:mm a"
-            // Sunrise/sunset are UTC instants; show them in the location's local time.
-            tf.timeZone = timeZone ?? .current
-            return tf.string(from: date)
+        guard let date = Self.isoFractional.date(from: iso) ?? Self.isoPlain.date(from: iso) else {
+            return "--"
         }
-        return "--"
+        // Sunrise/sunset are UTC instants; show them in the location's local time.
+        var style = Date.FormatStyle(date: .omitted, time: .shortened)
+        style.timeZone = timeZone ?? .current
+        return date.formatted(style)
     }
 }
