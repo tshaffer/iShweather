@@ -25,7 +25,7 @@ struct ForecastContainerView: View {
         case .loading:
             ProgressView("Loading forecast…")
         case .loaded(let days):
-            DailyForecastView(days: days)
+            DailyForecastView(days: days, timeZone: vm.dailyTimeZone)
         case .error(let msg):
             ErrorView(message: msg) { vm.loadForecast() }
         }

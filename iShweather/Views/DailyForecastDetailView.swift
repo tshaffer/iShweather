@@ -2,6 +2,8 @@ import SwiftUI
 
 struct DailyForecastDetailView: View {
     let day: DailyForecastDay
+    /// The forecast location's time zone; nil falls back to the phone's.
+    let timeZone: TimeZone?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -86,6 +88,8 @@ struct DailyForecastDetailView: View {
         if let date = formatter.date(from: iso) ?? ISO8601DateFormatter().date(from: iso) {
             let tf = DateFormatter()
             tf.dateFormat = "h:mm a"
+            // Sunrise/sunset are UTC instants; show them in the location's local time.
+            tf.timeZone = timeZone ?? .current
             return tf.string(from: date)
         }
         return "--"

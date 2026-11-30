@@ -2,14 +2,20 @@ import SwiftUI
 
 struct DailyForecastView: View {
     let days: [DailyForecastDay]
+    /// The forecast location's time zone; nil falls back to the phone's.
+    let timeZone: TimeZone?
     @State private var expandedId: String?
 
-    // Filter out any days before today (fixes the web app bug)
+    // Drop days already over *at the location*. The backend does this too;
+    // this keeps older backends working. Uses the location's calendar day,
+    // not the phone's, so places in other time zones keep their "today".
     private var todayAndFuture: [DailyForecastDay] {
-        let startOfToday = Calendar.current.startOfDay(for: Date())
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone ?? .current
+        let today = calendar.dateComponents([.year, .month, .day], from: Date())
+        let todayKey = (today.year ?? 0) * 10_000 + (today.month ?? 0) * 100 + (today.day ?? 0)
         return days.filter { day in
-            guard let date = day.displayDate.date else { return false }
-            return date >= startOfToday
+            day.displayDate.year * 10_000 + day.displayDate.month * 100 + day.displayDate.day >= todayKey
         }
     }
 
@@ -25,7 +31,7 @@ struct DailyForecastView: View {
                             }
                         }
                     if expandedId == day.id {
-                        DailyForecastDetailView(day: day)
+                        DailyForecastDetailView(day: day, timeZone: timeZone)
                             .transition(.opacity.combined(with: .move(edge: .top)))
                     }
                 }

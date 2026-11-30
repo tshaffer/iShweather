@@ -35,6 +35,8 @@ final class AppViewModel {
         }
     }
     var dailyState: ForecastState<[DailyForecastDay]> = .idle
+    /// Time zone of the location in `dailyState`, for showing sunrise/sunset in local time.
+    var dailyTimeZone: TimeZone?
     var hourlyState: ForecastState<[HourlyForecastHour]> = .idle
 
     private var searchTask: Task<Void, Never>?
@@ -104,7 +106,11 @@ final class AppViewModel {
         Task {
             do {
                 let response = try await WeatherService.shared.fetchDailyForecast(lat: lat, lng: lng)
-                await MainActor.run { self.dailyState = .loaded(response.days) }
+                let timeZone = response.timeZone.flatMap(TimeZone.init(identifier:))
+                await MainActor.run {
+                    self.dailyTimeZone = timeZone
+                    self.dailyState = .loaded(response.days)
+                }
             } catch {
                 await MainActor.run { self.dailyState = .error(error.localizedDescription) }
             }

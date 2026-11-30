@@ -3,15 +3,19 @@ import Foundation
 // MARK: - Shared
 
 struct Temperature: Codable {
-    let degrees: Double
+    /// Google sometimes sends a temperature with no value (e.g. today's
+    /// feels-like max once the day is mostly over), so this can be nil.
+    let degrees: Double?
     let unit: String
 
-    var fahrenheit: Double {
-        unit.uppercased().contains("CELSIUS") ? degrees * 9 / 5 + 32 : degrees
+    var fahrenheit: Double? {
+        guard let degrees else { return nil }
+        return unit.uppercased().contains("CELSIUS") ? degrees * 9 / 5 + 32 : degrees
     }
 
     var displayString: String {
-        "\(Int(fahrenheit.rounded()))°"
+        guard let fahrenheit else { return "--" }
+        return "\(Int(fahrenheit.rounded()))°"
     }
 }
 
@@ -103,6 +107,8 @@ struct DailyForecastDay: Codable, Identifiable {
 
 struct DailyForecastResponse: Codable {
     let days: [DailyForecastDay]
+    /// IANA time zone of the forecast location (e.g. "Asia/Tokyo"), sent by the backend.
+    let timeZone: String?
 }
 
 // MARK: - Hourly
@@ -134,10 +140,12 @@ struct HourlyForecastHour: Codable, Identifiable {
     let feelsLikeTemperature: Temperature
     let precipitation: Precipitation?
     let wind: WindInfo?
-    let relativeHumidity: Double
-    let uvIndex: Double
-    let isDaytime: Bool
-    let cloudCover: Double
+    // Google omits these for some locations (e.g. Tokyo sends no cloudCover),
+    // so they're optional rather than failing the whole forecast.
+    let relativeHumidity: Double?
+    let uvIndex: Double?
+    let isDaytime: Bool?
+    let cloudCover: Double?
 
     var id: String {
         let dt = displayDateTime

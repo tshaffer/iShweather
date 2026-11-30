@@ -10,14 +10,14 @@ struct HourlyForecastDetailView: View {
                 detailCell(
                     icon: "humidity.fill",
                     label: "Humidity",
-                    value: "\(Int(hour.relativeHumidity.rounded()))%",
+                    value: hour.relativeHumidity.map { "\(Int($0.rounded()))%" } ?? "--",
                     color: .blue
                 )
                 Divider().frame(height: 44)
                 detailCell(
                     icon: "sun.max.fill",
                     label: "UV Index",
-                    value: "\(Int(hour.uvIndex.rounded()))",
+                    value: hour.uvIndex.map { "\(Int($0.rounded()))" } ?? "--",
                     color: .orange
                 )
                 Divider().frame(height: 44)
